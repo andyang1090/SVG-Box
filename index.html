@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SVG 代码库</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --line: #d9dee5;
+    --text: #1c2430;
+    --muted: #5c6773;
+    --accent: #1f4e79;
+    --accent-2: #163a5c;
+    --danger: #a33b32;
+    --ok: #1d6b45;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 16px 22px;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  header p { margin: 6px 0 0; font-size: 13px; opacity: .9; }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .grow { flex: 1 1 420px; min-width: 280px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type="text"], textarea, input[type="search"] {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font: inherit;
+    color: var(--text);
+    background: #fff;
+  }
+  textarea {
+    min-height: 180px;
+    resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .preview {
+    min-height: 180px;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    background:
+      linear-gradient(45deg, #f0f2f5 25%, transparent 25%),
+      linear-gradient(-45deg, #f0f2f5 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #f0f2f5 75%),
+      linear-gradient(-45deg, transparent 75%, #f0f2f5 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    overflow: auto;
+  }
+  .preview img, .thumb img { max-width: 100%; max-height: 220px; }
+  .preview .empty, .thumb .empty { color: var(--muted); font-size: 13px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  button {
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+  }
+  button:hover { background: var(--accent-2); }
+  button.secondary { background: #e8eef4; color: var(--text); }
+  button.secondary:hover { background: #d9e3ed; }
+  button.danger { background: #f8e8e6; color: var(--danger); }
+  button.danger:hover { background: #f0d4d1; }
+  .status { font-size: 13px; color: var(--muted); }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--danger); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .toolbar input[type="search"] { max-width: 280px; }
+  .count { color: var(--muted); font-size: 13px; margin-left: auto; }
+  .list { overflow-x: auto; }
+  table.records { width: 100%; border-collapse: collapse; }
+  table.records th, table.records td {
+    border-bottom: 1px solid var(--line);
+    padding: 10px 8px;
+    text-align: left;
+    vertical-align: middle;
+  }
+  table.records th { font-size: 13px; color: var(--muted); font-weight: 650; }
+  table.records tbody tr { cursor: pointer; }
+  table.records tbody tr:hover { background: #f4f7fb; }
+  .code-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .code-cell button { flex: 0 0 auto; padding: 6px 10px; font-size: 13px; }
+  .snippet {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .detail {
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 24, 32, .45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 20;
+  }
+  .detail.open { display: flex; }
+  .detail-card {
+    background: #fff;
+    border-radius: 12px;
+    width: min(980px, 100%);
+    max-height: 90vh;
+    overflow: auto;
+    padding: 16px;
+  }
+  .detail-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .detail-head h2 { margin: 0; font-size: 16px; }
+  .detail .preview { min-height: 160px; margin-bottom: 12px; }
+  .detail pre { max-height: 280px; }
+  .item {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    background: #fff;
+  }
+  .item-head { display: flex; gap: 12px; align-items: flex-start; }
+  .thumb {
+    width: 72px;
+    height: 56px;
+    flex: 0 0 72px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fafbfc;
+    overflow: hidden;
+  }
+  .thumb img { max-height: 48px; max-width: 64px; }
+  .meta { flex: 1; min-width: 0; }
+  .meta h2 { margin: 0 0 4px; font-size: 15px; }
+  .meta .time { color: var(--muted); font-size: 12px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .field h3 { margin: 0 0 6px; font-size: 13px; font-weight: 650; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  pre {
+    margin: 0;
+    max-height: 180px;
+    overflow: auto;
+    background: #f7f8fa;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .empty-list { color: var(--muted); padding: 18px 4px; }
+  @media (max-width: 760px) {
+    .fields { grid-template-columns: 1fr; }
+    .item-head { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>SVG 代码库</h1>
+  <p>这是你的 SVG 文档库。每条记录保留：SVG 图像、双引号换成单引号后的代码、原始代码。库文件由助手保存在本地，打开本页即可查阅。</p>
+</header>
+<main>
+  <section class="panel">
+    <div class="row">
+      <div class="grow">
+        <label for="name">名称（可选，方便查阅）</label>
+        <input id="name" type="text" placeholder="例如：下载图标">
+        <label for="svgInput" style="margin-top:10px">SVG 代码</label>
+        <textarea id="svgInput" placeholder="把 &lt;svg&gt; ... &lt;/svg&gt; 粘贴到这里"></textarea>
+      </div>
+      <div class="grow">
+        <label>SVG 图像预览</label>
+        <div class="preview" id="livePreview"><span class="empty">输入后在这里显示图像</span></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="saveBtn" type="button">保存</button>
+      <button id="clearBtn" class="secondary" type="button">清空输入</button>
+      <span id="status" class="status"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="搜索名称或代码">
+      <button id="exportBtn" class="secondary" type="button">导出备份</button>
+      <button id="importBtn" class="secondary" type="button">导入备份</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+</main>
+
+<div class="detail" id="detail" hidden>
+  <div class="detail-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="detail-head">
+      <h2 id="detailTitle">详情</h2>
+      <button type="button" class="secondary" id="detailClose">关闭</button>
+    </div>
+    <label>SVG 图像</label>
+    <div class="preview" id="detailPreview"></div>
+    <div class="fields" id="detailFields"></div>
+  </div>
+</div>
+
+<script type="application/json" id="library-data">[]</script>
+<script>
+(function () {
+  var KEY = "svg-library-records-v1";
+  var input = document.getElementById("svgInput");
+  var nameInput = document.getElementById("name");
+  var livePreview = document.getElementById("livePreview");
+  var statusEl = document.getElementById("status");
+  var listEl = document.getElementById("list");
+  var searchEl = document.getElementById("search");
+  var countEl = document.getElementById("count");
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text || "";
+    statusEl.className = "status" + (kind ? " " + kind : "");
+  }
+
+  function embedded() {
+    try {
+      var el = document.getElementById("library-data");
+      var data = el ? JSON.parse(el.textContent || "[]") : [];
+      return Array.isArray(data) ? data : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function load() {
+    var base = embedded();
+    try {
+      var raw = localStorage.getItem(KEY);
+      var extra = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(extra)) extra = [];
+      var seen = {};
+      var out = [];
+      base.concat(extra).forEach(function (r) {
+        if (!r || !r.id || seen[r.id]) return;
+        seen[r.id] = true;
+        out.push(r);
+      });
+      return out;
+    } catch (e) {
+      return base;
+    }
+  }
+
+  function saveAll(records) {
+    localStorage.setItem(KEY, JSON.stringify(records));
+  }
+
+  function extractSvg(text) {
+    var s = String(text || "").trim();
+    var start = s.search(/<svg[\s>]/i);
+    var end = s.toLowerCase().lastIndexOf("</svg>");
+    if (start < 0 || end < 0 || end < start) return "";
+    return s.slice(start, end + 6);
+  }
+
+  function toSingleQuotes(code) {
+    return code.replace(/"/g, "'");
+  }
+
+  function sanitizeSvg(code) {
+    var doc = new DOMParser().parseFromString(code, "image/svg+xml");
+    if (doc.querySelector("parsererror")) return "";
+    var svg = doc.documentElement;
+    if (!svg || svg.nodeName.toLowerCase() !== "svg") return "";
+    var banned = svg.querySelectorAll("script, foreignObject");
+    for (var i = 0; i < banned.length; i++) banned[i].remove();
+    var all = svg.querySelectorAll("*");
+    var nodes = [svg];
+    for (var j = 0; j < all.length; j++) nodes.push(all[j]);
+    for (var n = 0; n < nodes.length; n++) {
+      var attrs = Array.prototype.slice.call(nodes[n].attributes || []);
+      for (var a = 0; a < attrs.length; a++) {
+        var name = attrs[a].name;
+        var value = attrs[a].value || "";
+        if (/^on/i.test(name)) nodes[n].removeAttribute(name);
+        if ((name === "href" || name === "xlink:href") && /^\s*javascript:/i.test(value)) {
+          nodes[n].removeAttribute(name);
+        }
+      }
+    }
+    return new XMLSerializer().serializeToString(svg);
+  }
+
+  function svgDataUrl(code) {
+    var clean = sanitizeSvg(code);
+    if (!clean) return "";
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(clean);
+  }
+
+  function renderPreview(el, code) {
+    el.textContent = "";
+    var url = svgDataUrl(code);
+    if (!code) {
+      var empty = document.createElement("span");
+      empty.className = "empty";
+      empty.textContent = el.id === "livePreview" ? "输入后在这里显示图像" : "无法显示";
+      el.appendChild(empty);
+      return;
+    }
+    if (!url) {
+      var bad = document.createElement("span");
+      bad.className = "empty";
+      bad.textContent = "不是有效的 SVG";
+      el.appendChild(bad);
+      return;
+    }
+    var img = document.createElement("img");
+    img.alt = "SVG 预览";
+    img.src = url;
+    el.appendChild(img);
+  }
+
+  function formatTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    function p(n) { return n < 10 ? "0" + n : String(n); }
+    var parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
+    var map = {};
+    parts.forEach(function (x) { map[x.type] = x.value; });
+    return map.year + "-" + map.month + "-" + map.day + " " + map.hour + ":" + map.minute;
+  }
+
+  function copyText(text, btn) {
+    function done() {
+      var old = btn.textContent;
+      btn.textContent = "已复制";
+      setTimeout(function () { btn.textContent = old; }, 1200);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
+    } else {
+      fallbackCopy(text);
+      done();
+    }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+  }
+
+  var detail = document.getElementById("detail");
+  var detailTitle = document.getElementById("detailTitle");
+  var detailPreview = document.getElementById("detailPreview");
+  var detailFields = document.getElementById("detailFields");
+
+  function snippet(code) {
+    var one = String(code || "").replace(/\s+/g, " ").trim();
+    return one.length > 42 ? one.slice(0, 42) + "…" : one;
+  }
+
+  function openDetail(r) {
+    detailTitle.textContent = r.name || "未命名 SVG";
+    renderPreview(detailPreview, r.original);
+    detailFields.textContent = "";
+    detailFields.appendChild(codeField("双引号换成单引号后的代码", r.singleQuoted));
+    detailFields.appendChild(codeField("原始代码", r.original));
+    detail.hidden = false;
+    detail.classList.add("open");
+  }
+
+  function closeDetail() {
+    detail.classList.remove("open");
+    detail.hidden = true;
+  }
+
+  document.getElementById("detailClose").addEventListener("click", closeDetail);
+  detail.addEventListener("click", function (e) {
+    if (e.target === detail) closeDetail();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeDetail();
+  });
+
+  function renderList() {
+    var q = searchEl.value.trim().toLowerCase();
+    var records = load();
+    var shown = records.filter(function (r) {
+      if (!q) return true;
+      return [r.name, r.original, r.singleQuoted].join("\n").toLowerCase().indexOf(q) >= 0;
+    });
+    countEl.textContent = "共 " + records.length + " 条" + (q ? "，显示 " + shown.length + " 条" : "");
+    listEl.textContent = "";
+    if (!shown.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty-list";
+      empty.textContent = records.length ? "没有符合搜索的记录" : "还没有保存的 SVG";
+      listEl.appendChild(empty);
+      return;
+    }
+    var table = document.createElement("table");
+    table.className = "records";
+    var thead = document.createElement("thead");
+    var hr = document.createElement("tr");
+    ["SVG 图像", "单引号代码", "原始代码", ""].forEach(function (label) {
+      var th = document.createElement("th");
+      th.textContent = label;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    table.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    shown.forEach(function (r) {
+      var tr = document.createElement("tr");
+      tr.tabIndex = 0;
+      tr.addEventListener("click", function () { openDetail(r); });
+      tr.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openDetail(r);
+        }
+      });
+
+      var tdImg = document.createElement("td");
+      var thumb = document.createElement("div");
+      thumb.className = "thumb";
+      renderPreview(thumb, r.original);
+      tdImg.appendChild(thumb);
+      if (r.name) {
+        var cap = document.createElement("div");
+        cap.className = "time";
+        cap.textContent = r.name;
+        tdImg.appendChild(cap);
+      }
+
+      function codeCell(code) {
+        var td = document.createElement("td");
+        var wrap = document.createElement("div");
+        wrap.className = "code-cell";
+        var sn = document.createElement("span");
+        sn.className = "snippet";
+        sn.textContent = snippet(code);
+        sn.title = "点击查看详情";
+        var copy = document.createElement("button");
+        copy.type = "button";
+        copy.className = "secondary";
+        copy.textContent = "复制";
+        copy.addEventListener("click", function (e) {
+          e.stopPropagation();
+          copyText(code, copy);
+        });
+        wrap.appendChild(sn);
+        wrap.appendChild(copy);
+        td.appendChild(wrap);
+        return td;
+      }
+
+      var tdSingle = codeCell(r.singleQuoted);
+      var tdOrig = codeCell(r.original);
+
+      var tdOps = document.createElement("td");
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "danger";
+      del.textContent = "删除";
+      del.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (!confirm("删除这条记录？")) return;
+        saveAll(load().filter(function (x) { return x.id !== r.id; }));
+        renderList();
+      });
+      tdOps.appendChild(del);
+
+      tr.appendChild(tdImg);
+      tr.appendChild(tdSingle);
+      tr.appendChild(tdOrig);
+      tr.appendChild(tdOps);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    listEl.appendChild(table);
+  }
+
+  function codeField(label, code) {
+    var box = document.createElement("div");
+    box.className = "field";
+    var h = document.createElement("h3");
+    var span = document.createElement("span");
+    span.textContent = label;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "secondary";
+    btn.textContent = "复制";
+    btn.addEventListener("click", function () { copyText(code, btn); });
+    h.appendChild(span);
+    h.appendChild(btn);
+    var pre = document.createElement("pre");
+    pre.textContent = code;
+    box.appendChild(h);
+    box.appendChild(pre);
+    return box;
+  }
+
+  input.addEventListener("input", function () {
+    renderPreview(livePreview, extractSvg(input.value) || input.value.trim());
+  });
+
+  document.getElementById("saveBtn").addEventListener("click", function () {
+    var original = extractSvg(input.value);
+    if (!original) {
+      setStatus("请粘贴完整的 SVG 代码，需要包含 <svg> 和 </svg>。", "err");
+      return;
+    }
+    if (!svgDataUrl(original)) {
+      setStatus("这段代码无法作为 SVG 显示，请检查后再保存。", "err");
+      return;
+    }
+    var records = load();
+    records.unshift({
+      id: String(Date.now()) + "-" + Math.random().toString(16).slice(2),
+      name: nameInput.value.trim(),
+      original: original,
+      singleQuoted: toSingleQuotes(original),
+      savedAt: new Date().toISOString()
+    });
+    try {
+      saveAll(records);
+    } catch (e) {
+      setStatus("保存失败，浏览器本地存储可能已满或被禁用。", "err");
+      return;
+    }
+    setStatus("已保存。", "ok");
+    renderList();
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", function () {
+    input.value = "";
+    nameInput.value = "";
+    renderPreview(livePreview, "");
+    setStatus("");
+  });
+
+  searchEl.addEventListener("input", renderList);
+
+  document.getElementById("exportBtn").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify(load(), null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "svg-library.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.getElementById("importBtn").addEventListener("click", function () {
+    document.getElementById("importFile").click();
+  });
+
+  document.getElementById("importFile").addEventListener("change", function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result || ""));
+        if (!Array.isArray(data)) throw new Error("bad");
+        var cleaned = data.filter(function (r) {
+          return r && typeof r.original === "string" && extractSvg(r.original);
+        }).map(function (r) {
+          var original = extractSvg(r.original);
+          return {
+            id: r.id || (String(Date.now()) + "-" + Math.random().toString(16).slice(2)),
+            name: typeof r.name === "string" ? r.name : "",
+            original: original,
+            singleQuoted: toSingleQuotes(original),
+            savedAt: r.savedAt || new Date().toISOString()
+          };
+        });
+        var existing = load();
+        var ids = {};
+        existing.forEach(function (r) { ids[r.id] = true; });
+        cleaned.forEach(function (r) {
+          if (!ids[r.id]) existing.push(r);
+        });
+        saveAll(existing);
+        renderList();
+        setStatus("已导入 " + cleaned.length + " 条。", "ok");
+      } catch (e) {
+        setStatus("导入失败，请选择本工具导出的备份文件。", "err");
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  renderList();
+})();
+</script>
+</body>
+</html>
