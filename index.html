@@ -29,7 +29,7 @@
     padding: 16px 22px;
   }
   header h1 { margin: 0; font-size: 20px; font-weight: 650; }
-  header p { margin: 6px 0 0; font-size: 13px; opacity: .9; }
+  header p { margin: 6px 0 0; font-size: 13px; opacity: .9; max-width: 760px; }
   main { max-width: 1180px; margin: 0 auto; padding: 18px; }
   .panel {
     background: var(--card);
@@ -127,6 +127,40 @@
     font-size: 12px;
     color: var(--text);
   }
+  .addr {
+    display: inline-block;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+    font-size: 13px;
+    color: var(--text);
+  }
+  a.addr { color: var(--accent); text-decoration: none; }
+  a.addr:hover { text-decoration: underline; }
+  .source-block { margin: 0 0 12px; }
+  .source-block h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 650;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+  }
+  .full-addr {
+    margin: 0;
+    background: #f7f8fa;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+    word-break: break-all;
+  }
+  .full-addr a { color: var(--accent); }
+  .muted { color: var(--muted); }
   .detail {
     position: fixed;
     inset: 0;
@@ -198,7 +232,7 @@
 <body>
 <header>
   <h1>SVG 代码库</h1>
-  <p>这是你的 SVG 文档库。每条记录保留：SVG 图像、双引号换成单引号后的代码、原始代码。库文件由助手保存在本地，打开本页即可查阅。</p>
+  <p>这是你的 SVG 文档库。每条记录保留：SVG 图像、双引号换成单引号后的代码、原始代码，以及可选的源网页地址。库文件由助手保存在本地，打开本页即可查阅。</p>
 </header>
 <main>
   <section class="panel">
@@ -206,6 +240,8 @@
       <div class="grow">
         <label for="name">名称（可选，方便查阅）</label>
         <input id="name" type="text" placeholder="例如：下载图标">
+        <label for="sourceUrl" style="margin-top:10px">源网页地址（可选，方便以后找到这条记录）</label>
+        <input id="sourceUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="例如：https://example.com/icons">
         <label for="svgInput" style="margin-top:10px">SVG 代码</label>
         <textarea id="svgInput" placeholder="把 &lt;svg&gt; ... &lt;/svg&gt; 粘贴到这里"></textarea>
       </div>
@@ -223,7 +259,7 @@
 
   <section class="panel">
     <div class="toolbar">
-      <input id="search" type="search" placeholder="搜索名称或代码">
+      <input id="search" type="search" placeholder="搜索名称、源网页地址或代码">
       <button id="exportBtn" class="secondary" type="button">导出备份</button>
       <button id="importBtn" class="secondary" type="button">导入备份</button>
       <input id="importFile" type="file" accept="application/json,.json" hidden>
@@ -241,6 +277,7 @@
     </div>
     <label>SVG 图像</label>
     <div class="preview" id="detailPreview"></div>
+    <div id="detailSource"></div>
     <div class="fields" id="detailFields"></div>
   </div>
 </div>
@@ -251,6 +288,7 @@
   var KEY = "svg-library-records-v1";
   var input = document.getElementById("svgInput");
   var nameInput = document.getElementById("name");
+  var sourceInput = document.getElementById("sourceUrl");
   var livePreview = document.getElementById("livePreview");
   var statusEl = document.getElementById("status");
   var listEl = document.getElementById("list");
@@ -403,14 +441,74 @@
     return one.length > 42 ? one.slice(0, 42) + "…" : one;
   }
 
+  function sourceText(record) {
+    return String(record && record.sourceUrl || "").trim();
+  }
+
+  function sourceHref(value) {
+    var text = String(value || "").trim();
+    if (!text) return "";
+    var candidate = /^www\./i.test(text) ? "https://" + text : text;
+    if (!/^https?:\/\//i.test(candidate)) return "";
+    try {
+      var url = new URL(candidate);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+      return url.href;
+    } catch (e) {
+      return "";
+    }
+  }
+
   function openDetail(r) {
     detailTitle.textContent = r.name || "未命名 SVG";
     renderPreview(detailPreview, r.original);
+    renderSourceDetail(sourceText(r));
     detailFields.textContent = "";
     detailFields.appendChild(codeField("双引号换成单引号后的代码", r.singleQuoted));
     detailFields.appendChild(codeField("原始代码", r.original));
     detail.hidden = false;
     detail.classList.add("open");
+  }
+
+  var detailSource = document.getElementById("detailSource");
+
+  function renderSourceDetail(value) {
+    detailSource.textContent = "";
+    var box = document.createElement("div");
+    box.className = "source-block";
+    var h = document.createElement("h3");
+    var span = document.createElement("span");
+    span.textContent = "源网页地址";
+    h.appendChild(span);
+    var body = document.createElement("div");
+    body.className = "full-addr";
+    if (!value) {
+      var empty = document.createElement("span");
+      empty.className = "muted";
+      empty.textContent = "未填写";
+      body.appendChild(empty);
+    } else {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secondary";
+      btn.textContent = "复制";
+      btn.addEventListener("click", function () { copyText(value, btn); });
+      h.appendChild(btn);
+      var href = sourceHref(value);
+      if (href) {
+        var a = document.createElement("a");
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = value;
+        body.appendChild(a);
+      } else {
+        body.textContent = value;
+      }
+    }
+    box.appendChild(h);
+    box.appendChild(body);
+    detailSource.appendChild(box);
   }
 
   function closeDetail() {
@@ -431,7 +529,7 @@
     var records = load();
     var shown = records.filter(function (r) {
       if (!q) return true;
-      return [r.name, r.original, r.singleQuoted].join("\n").toLowerCase().indexOf(q) >= 0;
+      return [r.name, r.sourceUrl, r.original, r.singleQuoted].join("\n").toLowerCase().indexOf(q) >= 0;
     });
     countEl.textContent = "共 " + records.length + " 条" + (q ? "，显示 " + shown.length + " 条" : "");
     listEl.textContent = "";
@@ -446,7 +544,7 @@
     table.className = "records";
     var thead = document.createElement("thead");
     var hr = document.createElement("tr");
-    ["SVG 图像", "单引号代码", "原始代码", ""].forEach(function (label) {
+    ["SVG 图像", "源网页地址", "单引号代码", "原始代码", ""].forEach(function (label) {
       var th = document.createElement("th");
       th.textContent = label;
       hr.appendChild(th);
@@ -457,8 +555,20 @@
     shown.forEach(function (r) {
       var tr = document.createElement("tr");
       tr.tabIndex = 0;
-      tr.addEventListener("click", function () { openDetail(r); });
+      function fromControl(e) {
+        var node = e.target;
+        while (node && node !== tr) {
+          if (node.tagName === "A" || node.tagName === "BUTTON") return true;
+          node = node.parentNode;
+        }
+        return false;
+      }
+      tr.addEventListener("click", function (e) {
+        if (fromControl(e)) return;
+        openDetail(r);
+      });
       tr.addEventListener("keydown", function (e) {
+        if (fromControl(e)) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           openDetail(r);
@@ -499,6 +609,9 @@
         return td;
       }
 
+      var tdSource = document.createElement("td");
+      tdSource.appendChild(addressNode(sourceText(r)));
+
       var tdSingle = codeCell(r.singleQuoted);
       var tdOrig = codeCell(r.original);
 
@@ -516,6 +629,7 @@
       tdOps.appendChild(del);
 
       tr.appendChild(tdImg);
+      tr.appendChild(tdSource);
       tr.appendChild(tdSingle);
       tr.appendChild(tdOrig);
       tr.appendChild(tdOps);
@@ -523,6 +637,33 @@
     });
     table.appendChild(tbody);
     listEl.appendChild(table);
+  }
+
+  function addressNode(value) {
+    if (!value) {
+      var empty = document.createElement("span");
+      empty.className = "addr muted";
+      empty.textContent = "—";
+      return empty;
+    }
+    var href = sourceHref(value);
+    var node;
+    if (href) {
+      node = document.createElement("a");
+      node.className = "addr";
+      node.href = href;
+      node.target = "_blank";
+      node.rel = "noopener noreferrer";
+      node.textContent = value;
+      node.title = "在新标签页打开：" + value;
+      node.addEventListener("click", function (e) { e.stopPropagation(); });
+    } else {
+      node = document.createElement("span");
+      node.className = "addr";
+      node.textContent = value;
+      node.title = value;
+    }
+    return node;
   }
 
   function codeField(label, code) {
@@ -563,6 +704,7 @@
     records.unshift({
       id: String(Date.now()) + "-" + Math.random().toString(16).slice(2),
       name: nameInput.value.trim(),
+      sourceUrl: sourceInput.value.trim(),
       original: original,
       singleQuoted: toSingleQuotes(original),
       savedAt: new Date().toISOString()
@@ -580,6 +722,7 @@
   document.getElementById("clearBtn").addEventListener("click", function () {
     input.value = "";
     nameInput.value = "";
+    sourceInput.value = "";
     renderPreview(livePreview, "");
     setStatus("");
   });
@@ -615,6 +758,7 @@
           return {
             id: r.id || (String(Date.now()) + "-" + Math.random().toString(16).slice(2)),
             name: typeof r.name === "string" ? r.name : "",
+            sourceUrl: typeof r.sourceUrl === "string" ? r.sourceUrl.trim() : "",
             original: original,
             singleQuoted: toSingleQuotes(original),
             savedAt: r.savedAt || new Date().toISOString()
