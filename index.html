@@ -389,7 +389,19 @@
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px; }
   .fields pre { max-height: 300px; white-space: pre-wrap; word-break: break-all; }
   td .thumb + .time { margin-top: 6px; font-weight: 600; color: var(--text-2); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-ops { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+  .row-ops button { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+  .detail-head .head-actions { display: flex; gap: 8px; }
+  .detail-head button { padding: 7px 13px; font-size: 13px; }
+  .detail-edit label { margin-top: 12px; }
+  .detail-edit label:first-child { margin-top: 0; }
+  .detail-edit textarea { min-height: 140px; }
+  .detail-edit .preview { min-height: 120px; margin: 8px 0 0; }
+  .edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .edit-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 16px 0 -24px; padding: 14px 0 18px; border-top: 1px solid var(--line); position: sticky; bottom: 0; z-index: 2; background: rgba(255,255,255,.96); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .edit-hint { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
   @media (max-width: 760px) {
+    .edit-grid { grid-template-columns: 1fr; }
     .grow { min-width: 0; }
     .fields { grid-template-columns: 1fr; }
     main { padding: 18px 14px 32px; }
@@ -451,12 +463,18 @@
   <div class="detail-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
     <div class="detail-head">
       <h2 id="detailTitle">详情</h2>
-      <button type="button" class="secondary" id="detailClose">关闭</button>
+      <div class="head-actions">
+        <button type="button" id="detailEdit">编辑</button>
+        <button type="button" class="secondary" id="detailClose">关闭</button>
+      </div>
     </div>
+    <div id="detailView">
     <label>SVG 图像</label>
     <div class="preview" id="detailPreview"></div>
     <div id="detailSource"></div>
     <div class="fields" id="detailFields"></div>
+    </div>
+    <div id="detailEditBody" class="detail-edit" hidden></div>
   </div>
 </div>
 
@@ -613,6 +631,11 @@
   var detailTitle = document.getElementById("detailTitle");
   var detailPreview = document.getElementById("detailPreview");
   var detailFields = document.getElementById("detailFields");
+  var detailView = document.getElementById("detailView");
+  var detailEditBody = document.getElementById("detailEditBody");
+  var detailEditBtn = document.getElementById("detailEdit");
+  var currentDetailId = null;
+  var detailEditing = false;
 
   function snippet(code) {
     var one = String(code || "").replace(/\s+/g, " ").trim();
@@ -637,7 +660,21 @@
     }
   }
 
-  function openDetail(r) {
+  function findRecord(id) {
+    return load().filter(function (x) { return x.id === id; })[0] || null;
+  }
+
+  function openDetail(r, startEdit) {
+    currentDetailId = r.id;
+    if (startEdit) {
+      openEdit(r);
+      return;
+    }
+    detailEditing = false;
+    detailView.hidden = false;
+    detailEditBody.hidden = true;
+    detailEditBody.textContent = "";
+    detailEditBtn.style.display = "";
     detailTitle.textContent = r.name || "未命名 SVG";
     renderPreview(detailPreview, r.original);
     renderSourceDetail(sourceText(r));
@@ -689,17 +726,175 @@
     detailSource.appendChild(box);
   }
 
+  function setEditStatus(text, kind) {
+    var el = document.getElementById("editStatus");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+
+  function openEdit(r) {
+    currentDetailId = r.id;
+    detailEditing = true;
+    detailView.hidden = true;
+    detailEditBody.hidden = false;
+    detailEditBtn.style.display = "none";
+    detailTitle.textContent = "编辑：" + (r.name || "未命名 SVG");
+    detailEditBody.textContent = "";
+
+    var hint = document.createElement("p");
+    hint.className = "edit-hint";
+    hint.textContent = "正在修改已保存的记录，保存后会更新这一条，不会新增记录。单引号代码会根据原始代码自动重新生成。";
+    detailEditBody.appendChild(hint);
+
+    var grid = document.createElement("div");
+    grid.className = "edit-grid";
+    var left = document.createElement("div");
+    var right = document.createElement("div");
+
+    var nameLabel = document.createElement("label");
+    nameLabel.setAttribute("for", "editName");
+    nameLabel.textContent = "名称（可选，方便查阅）";
+    var nameEl = document.createElement("input");
+    nameEl.type = "text";
+    nameEl.id = "editName";
+    nameEl.value = r.name || "";
+    var srcLabel = document.createElement("label");
+    srcLabel.setAttribute("for", "editSourceUrl");
+    srcLabel.style.marginTop = "10px";
+    srcLabel.textContent = "源网页地址（可选，方便以后找到这条记录）";
+    var srcEl = document.createElement("input");
+    srcEl.type = "text";
+    srcEl.id = "editSourceUrl";
+    srcEl.setAttribute("inputmode", "url");
+    srcEl.autocomplete = "off";
+    srcEl.spellcheck = false;
+    srcEl.value = sourceText(r);
+    var codeLabel = document.createElement("label");
+    codeLabel.setAttribute("for", "editSvg");
+    codeLabel.style.marginTop = "10px";
+    codeLabel.textContent = "原始 SVG 代码";
+    var codeEl = document.createElement("textarea");
+    codeEl.id = "editSvg";
+    codeEl.spellcheck = false;
+    codeEl.value = r.original || "";
+    left.appendChild(nameLabel);
+    left.appendChild(nameEl);
+    left.appendChild(srcLabel);
+    left.appendChild(srcEl);
+    left.appendChild(codeLabel);
+    left.appendChild(codeEl);
+
+    var prevLabel = document.createElement("label");
+    prevLabel.textContent = "SVG 图像预览";
+    var prev = document.createElement("div");
+    prev.className = "preview";
+    prev.id = "editPreview";
+    renderPreview(prev, r.original);
+    right.appendChild(prevLabel);
+    right.appendChild(prev);
+    grid.appendChild(left);
+    grid.appendChild(right);
+    detailEditBody.appendChild(grid);
+
+    codeEl.addEventListener("input", function () {
+      renderPreview(prev, extractSvg(codeEl.value) || codeEl.value.trim());
+    });
+
+    var actions = document.createElement("div");
+    actions.className = "edit-actions";
+    var save = document.createElement("button");
+    save.type = "button";
+    save.id = "editSaveBtn";
+    save.textContent = "保存修改";
+    save.addEventListener("click", saveEdit);
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "secondary";
+    cancel.id = "editCancelBtn";
+    cancel.textContent = "取消";
+    cancel.addEventListener("click", cancelEdit);
+    var st = document.createElement("span");
+    st.id = "editStatus";
+    st.className = "status";
+    actions.appendChild(save);
+    actions.appendChild(cancel);
+    actions.appendChild(st);
+    detailEditBody.appendChild(actions);
+
+    detail.hidden = false;
+    detail.classList.add("open");
+    nameEl.focus();
+  }
+
+  function saveEdit() {
+    var r = findRecord(currentDetailId);
+    if (!r) { setEditStatus("找不到这条记录，可能已被删除。", "err"); return; }
+    var codeEl = document.getElementById("editSvg");
+    var original = extractSvg(codeEl.value);
+    if (!original) {
+      setEditStatus("请粘贴完整的 SVG 代码，需要包含 <svg> 和 </svg>。原有代码未改动。", "err");
+      return;
+    }
+    if (!svgDataUrl(original)) {
+      setEditStatus("这段代码无法作为 SVG 显示，请检查后再保存。原有代码未改动。", "err");
+      return;
+    }
+    var name = document.getElementById("editName").value.trim();
+    var sourceUrl = document.getElementById("editSourceUrl").value.trim();
+    var records = load();
+    var found = false;
+    var next = records.map(function (x) {
+      if (x.id !== currentDetailId) return x;
+      found = true;
+      var copy = {};
+      Object.keys(x).forEach(function (k) { copy[k] = x[k]; });
+      copy.id = x.id;
+      copy.name = name;
+      copy.sourceUrl = sourceUrl;
+      copy.original = original;
+      copy.singleQuoted = toSingleQuotes(original);
+      copy.updatedAt = new Date().toISOString();
+      return copy;
+    });
+    if (!found) { setEditStatus("找不到这条记录，可能已被删除。", "err"); return; }
+    try {
+      saveAll(next);
+    } catch (e) {
+      setEditStatus("保存失败，浏览器本地存储可能已满或被禁用。", "err");
+      return;
+    }
+    renderList();
+    var fresh = findRecord(currentDetailId);
+    if (fresh) openDetail(fresh); else closeDetail();
+    setStatus("已保存修改。", "ok");
+  }
+
+  function cancelEdit() {
+    var r = findRecord(currentDetailId);
+    detailEditing = false;
+    if (r) openDetail(r); else closeDetail();
+  }
+
   function closeDetail() {
+    detailEditing = false;
     detail.classList.remove("open");
     detail.hidden = true;
+    currentDetailId = null;
   }
 
   document.getElementById("detailClose").addEventListener("click", closeDetail);
+  detailEditBtn.addEventListener("click", function () {
+    var r = findRecord(currentDetailId);
+    if (r) openEdit(r);
+  });
   detail.addEventListener("click", function (e) {
-    if (e.target === detail) closeDetail();
+    if (e.target !== detail) return;
+    if (detailEditing) cancelEdit(); else closeDetail();
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closeDetail();
+    if (e.key !== "Escape") return;
+    if (detailEditing) cancelEdit(); else closeDetail();
   });
 
   function renderList() {
@@ -794,6 +989,18 @@
       var tdOrig = codeCell(r.original);
 
       var tdOps = document.createElement("td");
+      var ops = document.createElement("div");
+      ops.className = "row-ops";
+      var editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "secondary edit-record";
+      editBtn.textContent = "编辑";
+      editBtn.title = "修改这条记录的名称、源网页地址和 SVG 代码";
+      editBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        openDetail(r, true);
+      });
+      ops.appendChild(editBtn);
       var del = document.createElement("button");
       del.type = "button";
       del.className = "danger";
@@ -804,7 +1011,8 @@
         saveAll(load().filter(function (x) { return x.id !== r.id; }));
         renderList();
       });
-      tdOps.appendChild(del);
+      ops.appendChild(del);
+      tdOps.appendChild(ops);
 
       tr.appendChild(tdImg);
       tr.appendChild(tdSource);
